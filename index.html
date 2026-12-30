@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Portrait Reuse Evidence &amp; Takedown Pack Builder — Offline Tool</title>
+  <meta name="description" content="Normalize public URLs, deduplicate domains, and generate a UTC-timestamped Markdown or JSON evidence pack for unauthorized portrait reuse and impersonation reports — 100% offline." />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --border: #d8dee8;
+      --text: #111827;
+      --muted: #4b5563;
+      --accent: #0f766e;
+      --err: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    main { max-width: 900px; margin: 0 auto; padding: 28px 18px 56px; }
+    h1 { font-size: clamp(1.5rem, 3vw, 2.1rem); margin: 0 0 8px; }
+    p.lead { color: var(--muted); margin: 0 0 10px; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    label { display: block; font-weight: 600; margin: 12px 0 6px; font-size: 0.93rem; }
+    label:first-child { margin-top: 0; }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-family: inherit;
+      font-size: 0.94rem;
+    }
+    textarea { min-height: 115px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.87rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 15px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .error {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 13px;
+      border-radius: 8px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--err);
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+    .hidden { display: none; }
+    footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header style="margin-bottom:22px;">
+      <h1>Portrait Reuse Evidence &amp; Takedown Pack Builder</h1>
+      <p class="lead">
+        Organize verified public URLs from a reverse visual search into a clean, UTC-timestamped Markdown or JSON documentation pack ready for platform abuse or DMCA reports — completely offline in your browser.
+      </p>
+      <p class="lead">
+        Published by the <a href="https://facelookup.net/">Face Lookup</a> team to support responsible photo-reuse documentation. Nothing entered here is uploaded or logged; always verify destination pages manually before filing a notice.
+      </p>
+    </header>
+
+    <section class="card">
+      <label for="caseTitle">Case Title</label>
+      <input id="caseTitle" type="text" placeholder="e.g., Portfolio Headshot Reuse Review — Dec 2026" />
+
+      <label for="reporterName">Prepared By (optional)</label>
+      <input id="reporterName" type="text" placeholder="e.g., Rights Holder / Brand Protection Team" />
+
+      <label for="originalUrl">Authorized Original Source URL (optional)</label>
+      <input id="originalUrl" type="url" placeholder="https://example.org/about/team-portrait" />
+
+      <label for="urlsInput">Public Destination URLs to Document (one per line)</label>
+      <textarea id="urlsInput" spellcheck="false" placeholder="https://example.net/profile/123?utm_source=share"></textarea>
+
+      <div class="actions">
+        <button id="buildBtn" type="button">Generate Evidence Pack</button>
+        <button id="sampleBtn" type="button" class="secondary">Fill Sample Case</button>
+        <button id="dlMdBtn" type="button" class="secondary" disabled>Download Markdown</button>
+        <button id="dlJsonBtn" type="button" class="secondary" disabled>Download JSON</button>
+      </div>
+      <div id="errorBox" class="error" role="alert"></div>
+    </section>
+
+    <section id="outputCard" class="card hidden">
+      <h2 style="margin-top:0;font-size:1.15rem;">Generated Evidence Pack</h2>
+      <p id="domainSummary" style="color:var(--muted);margin-top:0;"></p>
+      <pre id="mdOutput"></pre>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0;font-size:1.08rem;">Best practices for source verification</h2>
+      <ul>
+        <li>Strip tracking parameters and deduplicate destination domains so each host receives one clear, factual notice.</li>
+        <li>Never file a takedown solely from an automated similarity score or unverified thumbnail; inspect the live page first after discovering candidate URLs on <a href="https://facelookup.net/">Face Lookup</a> or another visual search tool.</li>
+        <li>This utility generates technical documentation templates only and does not provide legal advice.</li>
+      </ul>
+    </section>
+
+    <footer>
+      MIT-licensed offline utility by <a href="https://facelookup.net/">Face Lookup</a>. Runs locally without servers, cookies, or tracking.
+    </footer>
+  </main>
+
+  <script type="module">
+    import { buildEvidencePack } from "./builder.mjs";
+
+    const caseTitle = document.getElementById("caseTitle");
+    const reporterName = document.getElementById("reporterName");
+    const originalUrl = document.getElementById("originalUrl");
+    const urlsInput = document.getElementById("urlsInput");
+    const buildBtn = document.getElementById("buildBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const dlMdBtn = document.getElementById("dlMdBtn");
+    const dlJsonBtn = document.getElementById("dlJsonBtn");
+    const errorBox = document.getElementById("errorBox");
+    const outputCard = document.getElementById("outputCard");
+    const domainSummary = document.getElementById("domainSummary");
+    const mdOutput = document.getElementById("mdOutput");
+
+    let lastPack = null;
+
+    function generate() {
+      errorBox.style.display = "none";
+      try {
+        const pack = buildEvidencePack({
+          caseTitle: caseTitle.value,
+          reporterName: reporterName.value,
+          originalUrl: originalUrl.value,
+          unauthorizedUrls: urlsInput.value,
+        });
+        lastPack = pack;
+        outputCard.classList.remove("hidden");
+        dlMdBtn.disabled = false;
+        dlJsonBtn.disabled = false;
+        domainSummary.textContent = `Documented ${pack.entries.length} unique public URL(s) across ${pack.domains.length} domain(s): ${pack.domains.join(", ")}`;
+        mdOutput.textContent = pack.markdown;
+      } catch (err) {
+        lastPack = null;
+        outputCard.classList.add("hidden");
+        dlMdBtn.disabled = true;
+        dlJsonBtn.disabled = true;
+        errorBox.textContent = err.message || "Unable to generate evidence pack.";
+        errorBox.style.display = "block";
+      }
+    }
+
+    function loadSample() {
+      caseTitle.value = "Author Portrait Reuse Documentation";
+      reporterName.value = "Rights Holder";
+      originalUrl.value = "https://example.org/bio/author-headshot";
+      urlsInput.value = [
+        "https://example.net/users/profile-88?utm_source=feed&fbclid=xyz#bio",
+        "https://example.net/users/profile-88",
+        "https://example.com/posts/guest-copy?ref=home",
+      ].join("\n");
+      generate();
+    }
+
+    function downloadText(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    buildBtn.addEventListener("click", generate);
+    sampleBtn.addEventListener("click", loadSample);
+    dlMdBtn.addEventListener("click", () => lastPack && downloadText("evidence-pack.md", lastPack.markdown, "text/markdown"));
+    dlJsonBtn.addEventListener("click", () => lastPack && downloadText("evidence-pack.json", JSON.stringify(lastPack, null, 2), "application/json"));
+
+    loadSample();
+  </script>
+</body>
+</html>
